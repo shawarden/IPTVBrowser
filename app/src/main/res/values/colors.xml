@@ -1,0 +1,11 @@
+<resources>
+    <color name="bg">#0F1419</color>
+    <color name="panel">#161D26</color>
+    <color name="text">#E6EAF0</color>
+    <color name="text_dim">#8B96A5</color>
+    <color name="accent">#4FC3F7</color>
+    <color name="error">#FF8A80</color>
+    <color name="focus_fill">#2A5878</color>
+    <color name="selected_fill">#1D3446</color>
+    <color name="button_fill">#1C2530</color>
+</resources>

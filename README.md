@@ -1,0 +1,91 @@
+# IPTV Browser (Android TV / Google TV)
+
+Browse an IPTV playlist by **country**, **language**, **tag** (News, Kids, Lifestyle, ...) and **channel name**, see each channel's
+**programme guide (EPG)**, and play streams full-screen.
+
+## Build
+
+Needs the Android SDK (`ANDROID_HOME` or `sdk.dir` in `local.properties`) and JDK 17+.
+
+    cd IptvBrowser
+    ./gradlew assembleDebug       # or open the folder in Android Studio
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+The Gradle wrapper is included (pinned to Gradle 8.9, which matches the Android Gradle Plugin
+version used), so no system Gradle is needed. The debug APK is signed with the debug key
+automatically, which is fine for sideloading.
+
+Pure-logic unit tests (playlist parser, filtering, XMLTV time parsing): `./gradlew test`.
+
+## Using it
+
+Five panes, left to right: **Country**, **Language**, **Tags**, **Channels**, **Guide**. Only the pane you're
+in is open. The three filter panes shrink to a one-letter rail (**C**, **L**, **T**, with a count under the
+letter when something is ticked) and, while you're in the guide, the channel list shrinks to a narrow name
+strip with the current channel highlighted.
+
+* **Filter panes (Country / Language / Tags)** are multi-select. Within a pane the ticked entries are
+  OR-ed (Canada + France); the three panes are AND-ed. Counts in each pane reflect the other two.
+  * **OK** ticks or unticks the entry. The "All ..." row at the top clears that pane.
+  * **Hold OK** picks only that entry (clearing the others) and moves to the next pane.
+  * **→** moves on with what's ticked. If nothing is ticked, the entry under the cursor is used.
+    From Tags, → moves to the channel list. **←** goes back a pane.
+  * The tags come from the playlist's own categories (iptv-org's `group-title`); channels with none
+    are under "Untagged". Selections are remembered between runs.
+* Top: **Search** box filters by channel name (several words = all must match).
+* **Channels**: single select only. **OK** plays, **hold OK** toggles favourite, **→** goes to the guide,
+  **←** goes back to the filters.
+* **Guide**: channel details and upcoming programmes; focus a programme to read its description.
+  Pressing **→** from a channel (the key is always consumed, so focus can't jump to the top-bar buttons) with no guide starts the lookup from the channel's country (see below).
+  While it runs you'll see a progress bar, the guide URL, the current stage (connecting / downloading,
+  MB so far / importing, programmes so far) and an elapsed-seconds counter. If it fails, the panel shows
+  the full error in red: the problem, the exception chain, the HTTP status and any server message, and the
+  URL. **Press OK on that box to retry.** The same error goes to logcat under the tag `IptvBrowser`.
+  **←** returns to the channel list.
+* **Favourites** button shows only starred channels.
+* In the player: **Up/Down** (or channel +/-) change channel within the list you were browsing,
+  **OK** shows the banner with now/next programmes, **Back** closes it / exits.
+
+## Data sources
+
+* Playlist: default `https://iptv-org.github.io/iptv/index.m3u`. Change it in Settings to any M3U
+  (for example one of the iptv-org per-country or per-language playlists, or your own).
+* Settings has **Hide geo-blocked channels**: it hides streams the playlist labels as geo-blocked
+  (iptv-org appends `[Geo-blocked]` to the channel name). Streams that are restricted but not
+  labelled can't be detected, so a few may still fail to play.
+* Country / language: from the playlist where present (`tvg-id` suffix such as `.uk`, `tvg-country`,
+  `tvg-language`), enriched from the iptv-org API (`channels.json`, `feeds.json`, `countries.json`,
+  `languages.json`) when "Add country and language data" is on. Adult channels are hidden by default.
+* Guide (EPG): standard **XMLTV**, plain or `.gz`. Set the URL in Settings, or leave it empty to use
+  the `url-tvg` address from the playlist header if it has one. The guide is streamed into a local
+  database (only channels in your playlist, next ~72 hours) and refreshed every 6 hours.
+  Programmes are matched to channels by `tvg-id` first, then by channel name.
+
+### Automatic guide lookup
+
+iptv-org does not publish ready-made guide files (its guide project is a grabber you run yourself, and
+its `guides.json` only names the scraper site for each channel), so the app can't fetch "the iptv-org
+guide" for a channel. Instead it uses a **per-country guide URL template** (Settings): `{cc}` is replaced
+by the channel's country code (`UK` becomes `gb`). The default is the third-party
+`https://iptv-epg.org/files/epg-{cc}.xml` (IPTV-EPG.org, one XMLTV file per country, listed as updated
+about hourly). Clear the field to turn the lookup off, or point it at any other provider with one XMLTV
+file per country.
+
+When a channel has no guide, moving right into the guide panel downloads that country's file and
+streams it into the local database. By default (Settings: **Guide lookup loads only the selected
+channel**) only that channel's programmes are kept, so a country with 20,000+ channels (the US) uses next
+to no memory or database space. The downloaded file is cached for 6 hours, so moving to the next channel
+re-reads the local copy instead of downloading again. Programmes are matched by `tvg-id` first and then by
+channel name. Turn the setting off to keep every playlist channel of the country at once (one download
+fills in the whole country); that mode is only used for countries with 3,000 channels or fewer, and bigger
+ones always go channel by channel. Lookups are re-done after 6 hours (5 minutes after a failure). The
+download size limit is in Settings (default 400 MB; empty or 0 = unlimited) and Settings also shows free
+storage and how much this app is using; a file is refused up front if its announced size is over the limit
+or won't fit in the free space. A guide
+file over the limit is refused, and out-of-memory or other unexpected errors are shown in the guide panel
+rather than crashing the app.
+
+Caveats: IPTV-EPG.org is not part of iptv-org and I couldn't confirm its channel-id scheme or terms of
+use, so how many channels match depends on name matching. A full guide set in Settings
+("Programme guide URL") still works as before; refreshing it replaces anything fetched per channel,
+which is simply looked up again on demand.

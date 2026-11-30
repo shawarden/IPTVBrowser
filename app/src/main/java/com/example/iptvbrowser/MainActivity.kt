@@ -67,18 +67,19 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Left to right: Country, Language, Tags (multi-select filters), Channels, then the guide.
-     * Only the pane with focus is open; the filter panes shrink to a one-letter rail, and while the
+     * Only the pane with focus is open; closed filter panes are just their C / L / T entry in one slim
+     * column on the left (stacked, each with its count of ticked entries), and while the
      * guide has focus the channel list shrinks to a narrow name strip.
      */
     private enum class Pane { COUNTRY, LANGUAGE, TAGS, CHANNELS, EPG }
     private var pane = Pane.COUNTRY
     private var collapseAnim: ValueAnimator? = null
 
-    /** One filter panel: the full list when it has focus, a one-letter rail otherwise. */
+    /** One filter panel: shown (with its list) only while it has focus; its C / L / T entry is in the rail column. */
     private inner class FacetPane(val kind: Pane, val letter: String, val title: String) {
         val root: View = layoutInflater.inflate(R.layout.view_facet_panel, paneRow, false)
         val body: View = root.findViewById(R.id.panelBody)
-        val rail: TextView = root.findViewById(R.id.panelRail)
+        lateinit var rail: TextView // its entry in the left-hand column
         val titleView: TextView = root.findViewById(R.id.panelTitle)
         val list: RecyclerView = root.findViewById(R.id.panelList)
         val adapter = FacetAdapter({ toggleFacet(this, it) }, { pickOnly(this, it) })
@@ -173,12 +174,14 @@ class MainActivity : AppCompatActivity() {
         )
         for ((i, spec) in specs.withIndex()) {
             val fp = FacetPane(spec.first, spec.second, spec.third)
-            val lp = LinearLayout.LayoutParams(dp(230), ViewGroup.LayoutParams.MATCH_PARENT)
-            lp.setMargins(0, 0, dp(8), 0)
-            paneRow.addView(fp.root, i, lp)
+            fp.rail = findViewById(listOf(R.id.railC, R.id.railL, R.id.railT)[i])
+            // Open pane: 238dp (8dp gap + 230dp list). Closed panes take no room at all.
+            val lp = LinearLayout.LayoutParams(if (i == 0) dp(238) else 0, ViewGroup.LayoutParams.MATCH_PARENT)
+            paneRow.addView(fp.root, i + 1, lp) // index 0 is the rail column
             fp.rail.setOnClickListener { focusPane(fp.kind) }
             facetPanes.add(fp)
         }
+        applyVisibility()
         updateRails()
         // Apply the pane widths when the row is first laid out or resized (rotation, ...).
         paneRow.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
@@ -384,8 +387,18 @@ class MainActivity : AppCompatActivity() {
         for (fp in facetPanes) {
             val n = selectionOf(fp.kind).size
             fp.titleView.text = if (n > 0) "${fp.title}  ·  $n selected" else fp.title
-            fp.rail.text = if (n > 0) "${fp.letter}\n$n" else fp.letter
-            fp.rail.setTextColor(ContextCompat.getColor(this, if (n > 0) R.color.accent else R.color.text_dim))
+            fp.rail.text = if (n > 0) "${fp.letter}$n" else fp.letter
+            fp.rail.isSelected = fp.kind == pane // the open panel's entry is highlighted
+            fp.rail.setTextColor(
+                ContextCompat.getColor(
+                    this,
+                    when {
+                        fp.kind == pane -> R.color.text
+                        n > 0 -> R.color.accent
+                        else -> R.color.text_dim
+                    }
+                )
+            )
         }
     }
 
@@ -402,17 +415,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun lerp(a: Int, b: Int, f: Float) = (a + (b - a) * f).toInt()
 
-    /** Room for the five panes: the row's width minus the gaps (3 x 8dp + 2 x 14dp). */
-    private fun paneAvail() = paneRow.width - dp(52)
+    /** Room for the open filter panel, channels and guide: the row minus the rail column and two 14dp gaps. */
+    private fun paneAvail() = paneRow.width - dp(44) - dp(28)
 
     /**
      * Target widths in px: the three filter panes, then channels, then guide. Only the focused pane is
      * open; the channel strip is wide enough to read names but the guide gets the rest.
      */
     private fun paneWidths(p: Pane, avail: Int): IntArray {
-        val open = dp(230)
-        val rail = dp(40)
-        val f = IntArray(3) { if (p.ordinal == it) open else rail }
+        val f = IntArray(3) { if (p.ordinal == it) dp(238) else 0 }
         val fs = f.sum()
         val ch = when (p) {
             Pane.CHANNELS -> (avail - fs - dp(400)).coerceAtLeast(dp(220))
@@ -425,9 +436,7 @@ class MainActivity : AppCompatActivity() {
     private fun setWidths(w: IntArray) {
         for ((i, fp) in facetPanes.withIndex()) {
             fp.root.layoutParams = fp.root.layoutParams.apply { width = w[i] }
-            val t = ((w[i] - dp(40)).toFloat() / (dp(230) - dp(40))).coerceIn(0f, 1f)
-            fp.body.alpha = t
-            fp.rail.alpha = 1f - t
+            fp.body.alpha = (w[i].toFloat() / dp(238)).coerceIn(0f, 1f)
         }
         channelsColumn.layoutParams = (channelsColumn.layoutParams as LinearLayout.LayoutParams).apply {
             width = w[3]
@@ -436,22 +445,19 @@ class MainActivity : AppCompatActivity() {
         epgPanel.layoutParams = epgPanel.layoutParams.apply { width = w[4] }
     }
 
-    /** Hidden parts must not be focusable: the open pane shows its list, the others show their rail. */
+    /** Closed panels must not be focusable. */
     private fun applyVisibility() {
-        for (fp in facetPanes) {
-            val open = fp.kind == pane
-            fp.body.visibility = if (open) View.VISIBLE else View.INVISIBLE
-            fp.rail.visibility = if (open) View.GONE else View.VISIBLE
-        }
+        for (fp in facetPanes) fp.body.visibility = if (fp.kind == pane) View.VISIBLE else View.INVISIBLE
     }
 
     private fun setPane(p: Pane) {
         if (pane == p) return
         pane = p
+        updateRails()
         // While focus is in the guide, mark the current channel in the narrowed list.
         channelAdapter.setSelected(if (p == Pane.EPG) detailChannel?.id ?: -1 else -1)
         collapseAnim?.cancel()
-        for (fp in facetPanes) { fp.body.visibility = View.VISIBLE; fp.rail.visibility = View.VISIBLE }
+        for (fp in facetPanes) fp.body.visibility = View.VISIBLE
         val avail = paneAvail()
         if (avail <= 0) return // not laid out yet; the layout listener applies the widths
         val to = paneWidths(p, avail)

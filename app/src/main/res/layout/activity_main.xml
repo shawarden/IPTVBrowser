@@ -87,7 +87,29 @@
             android:layout_weight="1"
             android:orientation="horizontal">
 
-            <!-- the Country / Language / Tags panels are inflated here from view_facet_panel.xml -->
+            <!-- one slim column holding C / L / T (with how many entries are ticked), stacked -->
+            <LinearLayout
+                android:id="@+id/railColumn"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_panel"
+                android:orientation="vertical"
+                android:paddingTop="6dp">
+
+                <TextView
+                    android:id="@+id/railC"
+                    style="@style/RailEntry" />
+
+                <TextView
+                    android:id="@+id/railL"
+                    style="@style/RailEntry" />
+
+                <TextView
+                    android:id="@+id/railT"
+                    style="@style/RailEntry" />
+            </LinearLayout>
+
+            <!-- the open Country / Language / Tags panel is inflated here from view_facet_panel.xml -->
 
             <!-- channels -->
             <LinearLayout

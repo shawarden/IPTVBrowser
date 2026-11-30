@@ -20,9 +20,10 @@ Pure-logic unit tests (playlist parser, filtering, XMLTV time parsing): `./gradl
 ## Using it
 
 Five panes, left to right: **Country**, **Language**, **Tags**, **Channels**, **Guide**. Only the pane you're
-in is open. The three filter panes shrink to a one-letter rail (**C**, **L**, **T**, with a count under the
-letter when something is ticked) and, while you're in the guide, the channel list shrinks to a narrow name
-strip with the current channel highlighted.
+in is open. The closed filter panes are condensed into one slim column on the far left, with **C**, **L** and
+**T** stacked vertically (each followed by how many entries are ticked, e.g. `C2`, and the open one
+highlighted). While you're in the guide, the channel list also shrinks to a narrow name strip with the
+current channel highlighted.
 
 * **Filter panes (Country / Language / Tags)** are multi-select. Within a pane the ticked entries are
   OR-ed (Canada + France); the three panes are AND-ed. Counts in each pane reflect the other two.
@@ -60,6 +61,8 @@ strip with the current channel highlighted.
   the `url-tvg` address from the playlist header if it has one. The guide is streamed into a local
   database (only channels in your playlist, next ~72 hours) and refreshed every 6 hours.
   Programmes are matched to channels by `tvg-id` first, then by channel name.
+  Repeated entries (the same start time and title listed more than once, which some guide files do) are
+  shown once, keeping the copy with the fuller description.
 
 ### Automatic guide lookup
 

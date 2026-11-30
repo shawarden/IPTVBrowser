@@ -168,4 +168,17 @@ class CoreTest {
             idx.browse(Filter(favOnly = true), setOf("http://x/1")).channels.map { it.name }
         )
     }
+
+    @Test fun dedupesRepeatedProgrammes() {
+        val a = Programme(1000, 2000, "News", "")
+        val aDup = Programme(1000, 2000, "News", "")
+        val aLonger = Programme(1000, 2000, "  NEWS ", "With a description")
+        val b = Programme(2000, 3000, "News", "")      // same title, different time: a real repeat, kept
+        val c = Programme(1000, 2500, "Other", "")     // same start, different title: kept
+        val out = TextUtil.dedupeProgrammes(listOf(a, aDup, c, aLonger, b))
+        assertEquals(3, out.size)
+        assertEquals(listOf("With a description", "", ""), out.map { it.desc })
+        assertEquals(listOf(1000L, 1000L, 2000L), out.map { it.start })
+        assertEquals(emptyList<Programme>(), TextUtil.dedupeProgrammes(emptyList()))
+    }
 }

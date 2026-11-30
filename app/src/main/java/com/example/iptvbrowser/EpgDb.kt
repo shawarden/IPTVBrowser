@@ -94,6 +94,6 @@ class EpgDb(ctx: Context) : SQLiteOpenHelper(ctx, "epg.db", null, 2) {
                 }
             }
         } catch (_: Exception) { }
-        return out
+        return TextUtil.dedupeProgrammes(out)
     }
 }

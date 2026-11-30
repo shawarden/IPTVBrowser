@@ -138,4 +138,26 @@ object TextUtil {
         val days = daysFromCivil(y, mo, d)
         return (((days * 24L + h) * 60L + mi - offMin) * 60L + se) * 1000L
     }
+
+    /**
+     * Drops repeated programmes. XMLTV files often list the same showing more than once (the same channel
+     * under several ids, or merged feeds). Two entries count as the same showing when they start at the
+     * same moment with the same title, even if they aren't next to each other in the list. The copy
+     * with the longer description is kept; order is preserved.
+     */
+    fun dedupeProgrammes(list: List<Programme>): List<Programme> {
+        val seen = HashMap<String, Int>() // start|title -> index in out
+        val out = ArrayList<Programme>(list.size)
+        for (p in list) {
+            val k = p.start.toString() + "|" + fold(p.title).trim()
+            val at = seen[k]
+            if (at == null) {
+                seen[k] = out.size
+                out.add(p)
+            } else if (p.desc.length > out[at].desc.length) {
+                out[at] = p
+            }
+        }
+        return out
+    }
 }

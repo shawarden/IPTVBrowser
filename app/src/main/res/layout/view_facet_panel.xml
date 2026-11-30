@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One filter panel (Country, Language or Tags): the full list, plus a one-letter rail shown when collapsed. -->
+<!-- One filter panel (Country, Language or Tags). Only the focused one is shown; the others are just
+     the C / L / T entries in the rail column on the left. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="230dp"
+    android:layout_width="238dp"
     android:layout_height="match_parent">
 
     <LinearLayout
         android:id="@+id/panelBody"
         android:layout_width="230dp"
         android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
         android:orientation="vertical">
 
         <TextView
@@ -44,18 +46,4 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/panelRail"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0"
-        android:background="@drawable/bg_panel"
-        android:clickable="true"
-        android:focusable="false"
-        android:gravity="center_horizontal"
-        android:paddingTop="10dp"
-        android:textColor="@color/text_dim"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
 </FrameLayout>

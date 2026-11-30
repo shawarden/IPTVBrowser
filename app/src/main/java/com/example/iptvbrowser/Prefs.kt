@@ -33,6 +33,16 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("guide_max_mb", 400).coerceAtLeast(0)
         set(v) { sp.edit().putInt("guide_max_mb", v.coerceAtLeast(0)).apply() }
 
+    /** Total size the cached guide files may take, in MB. 0 = unlimited. */
+    var guideCacheMaxMb: Int
+        get() = sp.getInt("guide_cache_max_mb", 500).coerceAtLeast(0)
+        set(v) { sp.edit().putInt("guide_cache_max_mb", v.coerceAtLeast(0)).apply() }
+
+    /** How long a downloaded guide file is kept and reused before it is fetched again, in hours (at least 1). */
+    var guideCacheHours: Int
+        get() = sp.getInt("guide_cache_hours", 12).coerceAtLeast(1)
+        set(v) { sp.edit().putInt("guide_cache_hours", v.coerceAtLeast(1)).apply() }
+
     var useMeta: Boolean
         get() = sp.getBoolean("use_meta", true)
         set(v) { sp.edit().putBoolean("use_meta", v).apply() }

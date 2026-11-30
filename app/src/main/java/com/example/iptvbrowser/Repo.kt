@@ -241,7 +241,7 @@ object Repo {
     fun guideStale(c: Channel): Boolean {
         val url = guideUrlFor(c) ?: return false
         val info = epg.srcInfo(guideMarker(c, url)) ?: return false
-        return System.currentTimeMillis() - info.first > (if (info.second < 0) RETRY_AFTER else EPG_MAX_AGE)
+        return System.currentTimeMillis() - info.first > (if (info.second < 0) RETRY_AFTER else lifetimeMs())
     }
 
     /** Largest country guide loaded in whole-country mode; bigger countries always go channel by channel. */
@@ -275,7 +275,45 @@ object Repo {
     } catch (e: Exception) {
         "Storage information isn't available"
     }
-    private const val KEEP_CACHED_BYTES = 150L * 1024 * 1024
+
+    /** How long a downloaded guide file (and a lookup made from it) is good for. */
+    private fun lifetimeMs(): Long = prefs.guideCacheHours.coerceAtLeast(1) * 3_600_000L
+
+    private fun cacheCapBytes(): Long = prefs.guideCacheMaxMb.let { if (it <= 0) Long.MAX_VALUE else it * 1024L * 1024L }
+
+    private fun guideFiles(): List<File> =
+        app.cacheDir.listFiles { f -> f.isFile && f.name.startsWith("guide_") && !f.name.endsWith(".part") }?.toList().orEmpty()
+
+    /**
+     * Keeps the guide-file cache within its settings: files older than the lifetime go first, then the
+     * oldest remaining files until the total fits the size limit. [keep] (the file in use) is spared
+     * unless it alone is over the limit.
+     */
+    private fun pruneGuideCache(keep: File?, now: Long) {
+        val life = lifetimeMs()
+        guideFiles().forEach { if (it != keep && now - it.lastModified() > life) it.delete() }
+        val cap = cacheCapBytes()
+        if (cap == Long.MAX_VALUE) return
+        val files = guideFiles().sortedBy { it.lastModified() } // oldest first
+        var total = files.sumOf { it.length() }
+        for (f in files) {
+            if (total <= cap) break
+            if (f == keep) continue
+            total -= f.length()
+            f.delete()
+        }
+        if (keep != null && keep.isFile && keep.length() > cap) keep.delete() // too big to keep on its own
+    }
+
+    /** Deletes every cached guide file (Settings). */
+    fun clearGuideCache() {
+        guideFiles().forEach { it.delete() }
+    }
+
+    private fun ago(ms: Long): String {
+        val m = ms / 60_000
+        return if (m < 60) "${m.coerceAtLeast(0)} min" else "${m / 60} h ${m % 60} min"
+    }
 
     /** True if lookups import every channel of the country at once (setting off and a modest-sized country). */
     private fun wholeCountry(c: Channel): Boolean =
@@ -300,7 +338,7 @@ object Repo {
         guideMutex.withLock {
             val now = System.currentTimeMillis()
             val info = epg.srcInfo(marker)
-            val fresh = !force && info != null && now - info.first <= (if (info.second < 0) RETRY_AFTER else EPG_MAX_AGE)
+            val fresh = !force && info != null && now - info.first <= (if (info.second < 0) RETRY_AFTER else lifetimeMs())
             if (fresh) {
                 return@withLock when {
                     epg.hasData(c.epgKey, now) -> GuideResult(true, "")
@@ -311,12 +349,12 @@ object Repo {
 
             val file = File(app.cacheDir, "guide_" + (url.hashCode().toLong() and 0xffffffffL) + ".xml")
             try {
-                // Drop cached guide files for other URLs, and this one if it has aged out or a retry was forced.
-                app.cacheDir.listFiles { f -> f.name.startsWith("guide_") }?.forEach { f ->
-                    if (f != file || force || now - f.lastModified() > EPG_MAX_AGE) f.delete()
-                }
+                // A saved file is reused until it passes its lifetime (Settings). A retry (OK) re-reads it rather than
+                // downloading again; a file that fails to parse is deleted, so the next try fetches a fresh one.
+                if (file.isFile && now - file.lastModified() > lifetimeMs()) file.delete()
+                pruneGuideCache(file, now)
                 if (file.isFile && file.length() > 0) {
-                    status("Reading the cached $country guide…")
+                    status("Reading the saved $country guide (downloaded ${ago(now - file.lastModified())} ago)…")
                 } else {
                     status("Downloading the $country guide…")
                     try {
@@ -369,7 +407,7 @@ object Repo {
                 file.delete()
                 GuideResult(false, "Couldn't read the $country guide.", describe(e, url))
             } finally {
-                if (file.isFile && file.length() > KEEP_CACHED_BYTES) file.delete()
+                pruneGuideCache(file, System.currentTimeMillis())
                 File(file.path + ".part").delete()
             }
         }

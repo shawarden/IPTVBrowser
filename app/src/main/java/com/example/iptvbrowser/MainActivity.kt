@@ -945,12 +945,35 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER
             hint = "0 or empty = unlimited"
         }
+        val etCacheMax = EditText(this).apply {
+            val mb = Repo.prefs.guideCacheMaxMb
+            setText(if (mb > 0) mb.toString() else "")
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "0 or empty = unlimited"
+        }
+        val etCacheHours = EditText(this).apply {
+            setText(Repo.prefs.guideCacheHours.toString())
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "hours, at least 1"
+        }
         val storageText = TextView(this).apply {
             text = "Checking storage…"
             textSize = 12f
         }
         lifecycleScope.launch {
             storageText.text = withContext(Dispatchers.IO) { Repo.storageInfo() }
+        }
+        val btnClearCache = Button(this).apply {
+            text = "Delete saved guide files"
+            isAllCaps = false
+            setOnClickListener {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { Repo.clearGuideCache() }
+                    storageText.text = withContext(Dispatchers.IO) { Repo.storageInfo() }
+                }
+            }
         }
         val cbScope = CheckBox(this).apply {
             text = "Guide lookup loads only the selected channel (recommended; big countries have thousands)"
@@ -979,7 +1002,12 @@ class MainActivity : AppCompatActivity() {
         box.addView(cbScope)
         box.addView(label("Guide download size limit in MB (empty or 0 = unlimited)"))
         box.addView(etLimit)
+        box.addView(label("Saved guide files: total size limit in MB (empty or 0 = unlimited)"))
+        box.addView(etCacheMax)
+        box.addView(label("Saved guide files: keep for this many hours before downloading again"))
+        box.addView(etCacheHours)
         box.addView(storageText)
+        box.addView(btnClearCache)
         box.addView(cbMeta)
         box.addView(cbNsfw)
         box.addView(cbGeo)
@@ -1005,6 +1033,8 @@ class MainActivity : AppCompatActivity() {
                 val newLimit = etLimit.text.toString().trim().toIntOrNull() ?: 0
                 val limitChanged = newLimit != p.guideMaxMb
                 p.guideMaxMb = newLimit
+                p.guideCacheMaxMb = etCacheMax.text.toString().trim().toIntOrNull() ?: 0
+                p.guideCacheHours = etCacheHours.text.toString().trim().toIntOrNull() ?: 12
                 p.useMeta = cbMeta.isChecked
                 p.hideNsfw = cbNsfw.isChecked
                 p.hideGeo = cbGeo.isChecked
@@ -1035,6 +1065,8 @@ class MainActivity : AppCompatActivity() {
                 p.hideGeo = false
                 p.guideSelectedOnly = true
                 p.guideMaxMb = 400
+                p.guideCacheMaxMb = 500
+                p.guideCacheHours = 12
                 setFilter(Filter(query = filter.query, favOnly = filter.favOnly))
                 reload(force = true)
             }

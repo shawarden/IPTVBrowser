@@ -77,11 +77,13 @@ file per country.
 When a channel has no guide, moving right into the guide panel downloads that country's file and
 streams it into the local database. By default (Settings: **Guide lookup loads only the selected
 channel**) only that channel's programmes are kept, so a country with 20,000+ channels (the US) uses next
-to no memory or database space. The downloaded file is cached for 6 hours, so moving to the next channel
-re-reads the local copy instead of downloading again. Programmes are matched by `tvg-id` first and then by
+to no memory or database space. Downloaded guide files are **kept** (one per country) and reused, so channels that haven't loaded a guide
+yet just search the saved file instead of downloading again. Settings has the **total size limit** for saved
+guide files (default 500 MB, empty or 0 = unlimited), the **hours to keep** a file before downloading it
+again (default 12), and a button to delete them. When the size limit is passed the oldest files go first. Programmes are matched by `tvg-id` first and then by
 channel name. Turn the setting off to keep every playlist channel of the country at once (one download
 fills in the whole country); that mode is only used for countries with 3,000 channels or fewer, and bigger
-ones always go channel by channel. Lookups are re-done after 6 hours (5 minutes after a failure). The
+ones always go channel by channel. Lookups are re-done once the saved file passes its keep time (5 minutes after a failure). The
 download size limit is in Settings (default 400 MB; empty or 0 = unlimited) and Settings also shows free
 storage and how much this app is using; a file is refused up front if its announced size is over the limit
 or won't fit in the free space. A guide

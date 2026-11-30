@@ -39,8 +39,11 @@ current channel highlighted.
   * The tags come from the playlist's own categories (iptv-org's `group-title`); channels with none
     are under "Untagged". Ticks and hidden entries are remembered between runs.
 * Top: **Search** box filters by channel name (several words = all must match).
-* **Channels**: single select only. **OK** plays, **hold OK** toggles favourite, **→** goes to the guide,
-  **←** goes back to the filters.
+* **Channels**: single select only. **OK** plays (after a brief pause to see whether you press again),
+  **double OK** toggles favourite, **hold OK** blocks the channel: it's hidden from every list and no
+  longer counts in the Country / Language / Tags numbers. **→** goes to the guide, **←** back to the filters.
+  Blocked channels are managed in **Settings > Blocked channels**: tick the ones to bring back, or
+  unblock all. Blocking is by stream URL and survives playlist refreshes.
 * **Guide**: channel details and upcoming programmes; focus a programme to read its description.
   Pressing **→** from a channel (the key is always consumed, so focus can't jump to the top-bar buttons) with no guide starts the lookup from the channel's country (see below).
   While it runs you'll see a progress bar, the guide URL, the current stage (connecting / downloading,

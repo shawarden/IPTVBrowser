@@ -148,7 +148,7 @@
                     android:paddingTop="6dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="OK: play    Hold OK: favourite    ←: filters    →: programme guide"
+                    android:text="OK: play    Double OK: favourite    Hold OK: hide channel    ←: filters    →: guide"
                     android:textColor="@color/text_dim"
                     android:textSize="12sp" />
             </LinearLayout>

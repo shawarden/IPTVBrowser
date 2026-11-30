@@ -49,7 +49,7 @@ class ChannelIndex(all: List<Channel>, private val countryName: (String) -> Stri
 
     private fun langKeys(c: Channel): List<String> = if (c.languages.isEmpty()) UNKNOWN_LIST else c.languages
 
-    fun browse(f: Filter, favs: Set<String>): BrowseResult {
+    fun browse(f: Filter, favs: Set<String>, blocked: Set<String> = emptySet()): BrowseResult {
         val tokens = TextUtil.fold(f.query).split(' ', '\t').filter { it.isNotEmpty() }
         val rows = ArrayList<Channel>()
         val countryCounts = HashMap<String, Int>()
@@ -61,6 +61,7 @@ class ChannelIndex(all: List<Channel>, private val countryName: (String) -> Stri
 
         for (i in sorted.indices) {
             val c = sorted[i]
+            if (c.url in blocked) continue // blocked channels never appear, nor count in the facets
             if (f.favOnly && c.url !in favs) continue
             if (tokens.isNotEmpty()) {
                 val s = search[i]

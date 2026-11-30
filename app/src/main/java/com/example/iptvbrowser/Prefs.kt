@@ -144,4 +144,36 @@ class Prefs(ctx: Context) {
     }
 
     fun isFav(url: String): Boolean = favs.contains(url)
+
+    // ---- blocked channels: hidden from every list. Stored as "url<TAB>name" so the name can be shown later.
+
+    private fun readBlocked(): LinkedHashMap<String, String> {
+        val m = LinkedHashMap<String, String>()
+        for (e in sp.getStringSet("blocked", emptySet()) ?: emptySet()) {
+            val i = e.indexOf('\t')
+            if (i > 0) m[e.substring(0, i)] = e.substring(i + 1) else m[e] = e
+        }
+        return m
+    }
+
+    private fun writeBlocked(m: Map<String, String>) {
+        sp.edit().putStringSet("blocked", m.map { it.key + "\t" + it.value.replace('\t', ' ') }.toHashSet()).apply()
+    }
+
+    /** Blocked channels: stream URL -> channel name. */
+    fun blocked(): Map<String, String> = readBlocked()
+
+    fun blockedUrls(): Set<String> = readBlocked().keys
+
+    fun block(url: String, name: String) {
+        val m = readBlocked()
+        m[url] = name
+        writeBlocked(m)
+    }
+
+    fun unblock(urls: Collection<String>) {
+        val m = readBlocked()
+        urls.forEach { m.remove(it) }
+        writeBlocked(m)
+    }
 }

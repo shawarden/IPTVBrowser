@@ -121,8 +121,8 @@ class MainActivity : AppCompatActivity() {
         nowOf = { nowMap[it.epgKey] },
         isFav = { Repo.prefs.isFav(it.url) },
         metaOf = { metaLine(it, full = false) },
-        onClick = { _, pos -> play(pos) },
-        onLong = { c, pos -> toggleFav(c, pos) },
+        onClick = { c, pos -> channelTap(c, pos) },
+        onLong = { c, pos -> blockChannel(c, pos) },
         onFocus = { showDetail(it) },
     )
 
@@ -610,6 +610,11 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onStop() {
+        super.onStop()
+        cancelPendingPlay()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         collapseAnim?.cancel()
@@ -627,7 +632,8 @@ class MainActivity : AppCompatActivity() {
         recomputeJob = lifecycleScope.launch {
             if (debounceMs > 0) delay(debounceMs)
             val favs = Repo.prefs.favourites()
-            val r = withContext(Dispatchers.Default) { idx.browse(f, favs) }
+            val blocked = Repo.prefs.blockedUrls()
+            val r = withContext(Dispatchers.Default) { idx.browse(f, favs, blocked) }
             if (firstResult && r.channels.isEmpty() && f.hasSelection) {
                 // The saved selection no longer matches anything in this playlist.
                 Toast.makeText(
@@ -713,6 +719,103 @@ class MainActivity : AppCompatActivity() {
         Repo.queue = r.channels
         Repo.queueIndex = position
         startActivity(Intent(this, PlayerActivity::class.java))
+    }
+
+    // OK plays, but only after a short wait to see whether a second press follows (double OK = favourite).
+    private var pendingPlay: Runnable? = null
+    private var pendingTapId = -1
+
+    private fun cancelPendingPlay() {
+        pendingPlay?.let { channelList.removeCallbacks(it) }
+        pendingPlay = null
+        pendingTapId = -1
+    }
+
+    private fun channelTap(c: Channel, position: Int) {
+        if (pendingPlay != null && pendingTapId == c.id) {
+            cancelPendingPlay()
+            toggleFav(c, position) // second press: favourite instead of playing
+            return
+        }
+        cancelPendingPlay()
+        val r = Runnable {
+            pendingPlay = null
+            pendingTapId = -1
+            // the list may have changed during the wait, so look the channel up again
+            val pos = result?.channels?.indexOfFirst { it.id == c.id } ?: -1
+            if (pos >= 0) play(pos)
+        }
+        pendingPlay = r
+        pendingTapId = c.id
+        channelList.postDelayed(r, DOUBLE_TAP_MS)
+    }
+
+    /** Hold OK on a channel: add it to the blocked list, which hides it everywhere (Settings lists them). */
+    private fun blockChannel(c: Channel, position: Int) {
+        cancelPendingPlay()
+        Repo.prefs.block(c.url, c.name)
+        Toast.makeText(
+            this,
+            "Hidden: ${c.name}  (Settings > Blocked channels to bring it back)",
+            Toast.LENGTH_LONG
+        ).show()
+        recompute(then = { focusChannelAt(position) })
+    }
+
+    /** After the list changes, puts focus on the channel now at [position] (or the last one). */
+    private fun focusChannelAt(position: Int) {
+        val n = result?.channels?.size ?: 0
+        if (n == 0) return
+        val idx = position.coerceIn(0, n - 1)
+        val lm = channelList.layoutManager as LinearLayoutManager
+        channelList.postDelayed({
+            val h = channelList.findViewHolderForAdapterPosition(idx)
+            if (h != null) {
+                h.itemView.requestFocus()
+            } else {
+                lm.scrollToPositionWithOffset(idx, 80)
+                channelList.postDelayed({
+                    channelList.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus()
+                }, 60)
+            }
+        }, 50)
+    }
+
+    /** Lists blocked channels; tick the ones to bring back. */
+    private fun showBlockedDialog(onChanged: () -> Unit) {
+        val map = Repo.prefs.blocked()
+        if (map.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Blocked channels")
+                .setMessage("No channels are blocked.\n\nHold OK on a channel in the list to hide it.")
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        val urls = map.keys.sortedBy { (map[it] ?: "").lowercase() }
+        val names = urls.map { u ->
+            val host = try { java.net.URI(u).host } catch (e: Exception) { null }
+            (map[u] ?: u) + (if (host != null) "   ($host)" else "")
+        }
+        val checked = BooleanArray(urls.size)
+        AlertDialog.Builder(this)
+            .setTitle("Blocked channels (${urls.size}): tick to unblock")
+            .setMultiChoiceItems(names.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Unblock ticked") { _, _ ->
+                val sel = urls.filterIndexed { i, _ -> checked[i] }
+                if (sel.isNotEmpty()) {
+                    Repo.prefs.unblock(sel)
+                    recompute()
+                    onChanged()
+                }
+            }
+            .setNeutralButton("Unblock all") { _, _ ->
+                Repo.prefs.unblock(urls)
+                recompute()
+                onChanged()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun toggleFav(c: Channel, position: Int) {
@@ -1085,6 +1188,14 @@ class MainActivity : AppCompatActivity() {
         box.addView(cbMeta)
         box.addView(cbNsfw)
         box.addView(cbGeo)
+        val btnBlocked = Button(this).apply {
+            text = "Blocked channels (${Repo.prefs.blocked().size})…"
+            isAllCaps = false
+            setOnClickListener {
+                showBlockedDialog { text = "Blocked channels (${Repo.prefs.blocked().size})…" }
+            }
+        }
+        box.addView(btnBlocked)
 
         AlertDialog.Builder(this)
             .setTitle("Settings")

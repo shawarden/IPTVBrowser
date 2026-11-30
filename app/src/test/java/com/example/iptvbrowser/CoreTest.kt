@@ -214,4 +214,19 @@ class CoreTest {
         assertTrue(Filter(notTags = setOf("x")).hasSelection)
         assertEquals(false, Filter(notTags = setOf("x")).clearedSelection().hasSelection)
     }
+
+    @Test fun blockedChannelsAreHiddenEverywhere() {
+        val idx = ChannelIndex(
+            listOf(
+                ch(1, "One", "US", "English", cat = "News"),
+                ch(2, "Two", "US", "English", cat = "Kids"),
+                ch(3, "Three", "CA", "French", cat = "News"),
+            )
+        ) { it }
+        val r = idx.browse(Filter(), emptySet(), setOf("http://x/2"))
+        assertEquals(listOf("One", "Three"), r.channels.map { it.name })
+        assertEquals(1, r.countries.first { it.key == "US" }.count)       // facet counts skip blocked channels
+        assertTrue(r.tags.none { it.key == "Kids" })                      // a tag only blocked channels had vanishes
+        assertEquals(3, idx.browse(Filter(), emptySet()).channels.size)   // nothing blocked by default
+    }
 }

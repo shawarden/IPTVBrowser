@@ -80,6 +80,19 @@ class Prefs(ctx: Context) {
         get() = readSet("f_tags", null)
         set(v) { writeSet("f_tags", null, v) }
 
+    /** Entries to hide (channels matching any of them are filtered out). */
+    var hideCountries: Set<String>
+        get() = readSet("x_countries", null)
+        set(v) { writeSet("x_countries", null, v) }
+
+    var hideLanguages: Set<String>
+        get() = readSet("x_languages", null)
+        set(v) { writeSet("x_languages", null, v) }
+
+    var hideTags: Set<String>
+        get() = readSet("x_tags", null)
+        set(v) { writeSet("x_tags", null, v) }
+
     /** Reads a saved set, falling back to the single value saved by older versions. */
     private fun readSet(key: String, legacy: String?): Set<String> {
         if (sp.contains(key)) return HashSet(sp.getStringSet(key, emptySet()) ?: emptySet())

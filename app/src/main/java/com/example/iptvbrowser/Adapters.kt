@@ -28,7 +28,7 @@ object Fmt {
 
 // ---------------------------------------------------------------- facets (countries / languages)
 
-data class FacetRow(val facet: Facet, val selected: Boolean)
+data class FacetRow(val facet: Facet, val selected: Boolean, val excluded: Boolean = false)
 
 class FacetAdapter(
     private val onClick: (FacetRow) -> Unit,
@@ -58,7 +58,18 @@ class FacetAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val r = getItem(position)
         // A tick marks chosen entries; the "All ..." row (key null) is selected when nothing else is.
-        holder.label.text = if (r.selected && r.facet.key != null) "✓ " + r.facet.label else r.facet.label
+        holder.label.text = when {
+            r.excluded -> "✕ " + r.facet.label
+            r.selected && r.facet.key != null -> "✓ " + r.facet.label
+            else -> r.facet.label
+        }
+        // Hidden entries are greyed out and struck through: channels matching them are filtered out.
+        val flags = holder.label.paintFlags
+        holder.label.paintFlags =
+            if (r.excluded) flags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            else flags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
+        holder.label.alpha = if (r.excluded) 0.45f else 1f
+        holder.count.alpha = if (r.excluded) 0.45f else 1f
         holder.count.text = r.facet.count.toString()
         holder.itemView.isSelected = r.selected
     }

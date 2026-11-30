@@ -10,9 +10,19 @@ data class Filter(
     val tags: Set<String> = emptySet(),
     val favOnly: Boolean = false,
     val query: String = "",
+    // Hidden entries: a channel that matches any of these is filtered out, whatever else is ticked.
+    val notCountries: Set<String> = emptySet(),
+    val notLanguages: Set<String> = emptySet(),
+    val notTags: Set<String> = emptySet(),
 ) {
-    val hasSelection: Boolean get() = countries.isNotEmpty() || languages.isNotEmpty() || tags.isNotEmpty()
-    fun clearedSelection() = copy(countries = emptySet(), languages = emptySet(), tags = emptySet())
+    val hasSelection: Boolean
+        get() = countries.isNotEmpty() || languages.isNotEmpty() || tags.isNotEmpty() ||
+            notCountries.isNotEmpty() || notLanguages.isNotEmpty() || notTags.isNotEmpty()
+
+    fun clearedSelection() = copy(
+        countries = emptySet(), languages = emptySet(), tags = emptySet(),
+        notCountries = emptySet(), notLanguages = emptySet(), notTags = emptySet(),
+    )
 }
 
 data class Facet(val key: String?, val label: String, val count: Int)
@@ -60,9 +70,9 @@ class ChannelIndex(all: List<Channel>, private val countryName: (String) -> Stri
             }
             val langs = langKeys(c)
             val tags = tagKeys[i]
-            val okCountry = f.countries.isEmpty() || c.country in f.countries
-            val okLang = f.languages.isEmpty() || langs.any { it in f.languages }
-            val okTag = f.tags.isEmpty() || tags.any { it in f.tags }
+            val okCountry = (f.countries.isEmpty() || c.country in f.countries) && c.country !in f.notCountries
+            val okLang = (f.languages.isEmpty() || langs.any { it in f.languages }) && langs.none { it in f.notLanguages }
+            val okTag = (f.tags.isEmpty() || tags.any { it in f.tags }) && tags.none { it in f.notTags }
 
             if (okLang && okTag) {
                 passCountryFacet++
@@ -80,9 +90,9 @@ class ChannelIndex(all: List<Channel>, private val countryName: (String) -> Stri
         }
 
         // Keep every active selection visible even if it currently matches nothing.
-        f.countries.forEach { countryCounts.putIfAbsent(it, 0) }
-        f.languages.forEach { langCounts.putIfAbsent(it, 0) }
-        f.tags.forEach { tagCounts.putIfAbsent(it, 0) }
+        (f.countries + f.notCountries).forEach { countryCounts.putIfAbsent(it, 0) }
+        (f.languages + f.notLanguages).forEach { langCounts.putIfAbsent(it, 0) }
+        (f.tags + f.notTags).forEach { tagCounts.putIfAbsent(it, 0) }
 
         return BrowseResult(
             rows,

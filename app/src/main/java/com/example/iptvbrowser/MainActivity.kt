@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
      * guide has focus the channel list shrinks to a narrow name strip.
      */
     private enum class Pane { COUNTRY, LANGUAGE, TAGS, CHANNELS, EPG }
+    private val DOUBLE_TAP_MS = 400L
     private var pane = Pane.COUNTRY
     private var collapseAnim: ValueAnimator? = null
 
@@ -82,7 +83,7 @@ class MainActivity : AppCompatActivity() {
         lateinit var rail: TextView // its entry in the left-hand column
         val titleView: TextView = root.findViewById(R.id.panelTitle)
         val list: RecyclerView = root.findViewById(R.id.panelList)
-        val adapter = FacetAdapter({ toggleFacet(this, it) }, { pickOnly(this, it) })
+        val adapter = FacetAdapter({ toggleFacet(this, it) }, { hideFacet(this, it) })
 
         init {
             list.layoutManager = LinearLayoutManager(this@MainActivity)
@@ -164,6 +165,9 @@ class MainActivity : AppCompatActivity() {
             countries = Repo.prefs.filterCountries,
             languages = Repo.prefs.filterLanguages,
             tags = Repo.prefs.filterTags,
+            notCountries = Repo.prefs.hideCountries,
+            notLanguages = Repo.prefs.hideLanguages,
+            notTags = Repo.prefs.hideTags,
         )
         epgSpinner = findViewById(R.id.epgSpinner)
         paneRow = findViewById(R.id.paneRow)
@@ -334,29 +338,81 @@ class MainActivity : AppCompatActivity() {
         else -> filter.copy(tags = sel)
     }
 
-    /** Short press OK: add or remove this entry; "All ..." clears the panel's selection. */
+    private fun hiddenOf(k: Pane): Set<String> = when (k) {
+        Pane.COUNTRY -> filter.notCountries
+        Pane.LANGUAGE -> filter.notLanguages
+        else -> filter.notTags
+    }
+
+    /** Sets both what is ticked and what is hidden in one pane. */
+    private fun withChoices(k: Pane, sel: Set<String>, hidden: Set<String>): Filter = when (k) {
+        Pane.COUNTRY -> filter.copy(countries = sel, notCountries = hidden)
+        Pane.LANGUAGE -> filter.copy(languages = sel, notLanguages = hidden)
+        else -> filter.copy(tags = sel, notTags = hidden)
+    }
+
+    // Double-tap detection for OK: the first tap acts at once (so the list responds immediately); a second
+    // tap on the same entry within DOUBLE_TAP_MS undoes it and does "only this one, next panel" instead.
+    private var lastTapKind: Pane? = null
+    private var lastTapKey: String? = null
+    private var lastTapAt = 0L
+    private var filterBeforeTap: Filter? = null
+
+    /**
+     * OK: tick or untick this entry (an entry that was hidden becomes ticked); "All ..." clears the panel's
+     * ticks and hidden entries. Double OK: pick only this entry and move to the next panel.
+     */
     private fun toggleFacet(fp: FacetPane, row: FacetRow) {
         val key = row.facet.key
-        val cur = selectionOf(fp.kind)
-        val next = when {
-            key == null -> emptySet()
-            key in cur -> cur - key
-            else -> cur + key
+        val now = SystemClock.elapsedRealtime()
+        val before = filterBeforeTap
+        if (before != null && lastTapKind == fp.kind && lastTapKey == key && now - lastTapAt < DOUBLE_TAP_MS) {
+            filter = before // undo the first tap's change
+            lastTapKind = null
+            pickOnly(fp, row)
+            return
         }
-        setFilter(withSelection(fp.kind, next))
+        lastTapKind = fp.kind
+        lastTapKey = key
+        lastTapAt = now
+        filterBeforeTap = filter
+
+        val sel = selectionOf(fp.kind)
+        val hidden = hiddenOf(fp.kind)
+        when {
+            key == null -> setFilter(withChoices(fp.kind, emptySet(), emptySet()))
+            key in hidden -> setFilter(withChoices(fp.kind, sel + key, hidden - key))
+            key in sel -> setFilter(withChoices(fp.kind, sel - key, hidden))
+            else -> setFilter(withChoices(fp.kind, sel + key, hidden))
+        }
         recompute()
     }
 
-    /** Long press OK: choose only this entry and move on to the next panel. */
+    /** Hold OK: hide this entry (channels matching it are filtered out, shown greyed); hold again to undo. */
+    private fun hideFacet(fp: FacetPane, row: FacetRow) {
+        lastTapKind = null
+        val key = row.facet.key
+        val sel = selectionOf(fp.kind)
+        val hidden = hiddenOf(fp.kind)
+        when {
+            key == null -> setFilter(withChoices(fp.kind, emptySet(), emptySet()))
+            key in hidden -> setFilter(withChoices(fp.kind, sel, hidden - key))
+            else -> setFilter(withChoices(fp.kind, sel - key, hidden + key))
+        }
+        recompute()
+    }
+
+    /** Double OK: choose only this entry (clearing the panel's other ticks and hidden entries), then move on. */
     private fun pickOnly(fp: FacetPane, row: FacetRow) {
         val key = row.facet.key
-        setFilter(withSelection(fp.kind, if (key == null) emptySet() else setOf(key)))
+        setFilter(withChoices(fp.kind, if (key == null) emptySet() else setOf(key), emptySet()))
         goNext(fp.kind)
     }
 
     /** Right from a panel: with nothing ticked, the entry under the cursor becomes the selection. */
     private fun advanceFrom(fp: FacetPane) {
-        if (selectionOf(fp.kind).isEmpty()) {
+        // (If entries have been hidden the user is in "filter out" mode, so the cursor position isn't a choice.)
+        if (selectionOf(fp.kind).isEmpty() && hiddenOf(fp.kind).isEmpty()) {
             val v = fp.list.findContainingItemView(currentFocus ?: return)
             val pos = if (v != null) fp.list.getChildAdapterPosition(v) else RecyclerView.NO_POSITION
             val key = fp.adapter.currentList.getOrNull(pos)?.facet?.key
@@ -379,22 +435,29 @@ class MainActivity : AppCompatActivity() {
         Repo.prefs.filterCountries = f.countries
         Repo.prefs.filterLanguages = f.languages
         Repo.prefs.filterTags = f.tags
+        Repo.prefs.hideCountries = f.notCountries
+        Repo.prefs.hideLanguages = f.notLanguages
+        Repo.prefs.hideTags = f.notTags
         if (facetPanes.isNotEmpty()) updateRails()
     }
 
-    /** Panel titles and the one-letter rails show how many entries are ticked. */
+    /** Panel titles and the C / L / T entries show how many entries are ticked and how many hidden. */
     private fun updateRails() {
         for (fp in facetPanes) {
             val n = selectionOf(fp.kind).size
-            fp.titleView.text = if (n > 0) "${fp.title}  ·  $n selected" else fp.title
-            fp.rail.text = if (n > 0) "${fp.letter}$n" else fp.letter
+            val x = hiddenOf(fp.kind).size
+            fp.titleView.text = fp.title + buildString {
+                if (n > 0) append("  ·  $n selected")
+                if (x > 0) append("  ·  $x hidden")
+            }
+            fp.rail.text = fp.letter + (if (n > 0) "$n" else "") + (if (x > 0) "\n−$x" else "")
             fp.rail.isSelected = fp.kind == pane // the open panel's entry is highlighted
             fp.rail.setTextColor(
                 ContextCompat.getColor(
                     this,
                     when {
                         fp.kind == pane -> R.color.text
-                        n > 0 -> R.color.accent
+                        n > 0 || x > 0 -> R.color.accent
                         else -> R.color.text_dim
                     }
                 )
@@ -597,7 +660,13 @@ class MainActivity : AppCompatActivity() {
                 else -> r.tags
             }
             val sel = selectionOf(fp.kind)
-            fp.adapter.submitList(list.map { FacetRow(it, if (it.key == null) sel.isEmpty() else it.key in sel) })
+            val hidden = hiddenOf(fp.kind)
+            fp.adapter.submitList(
+                list.map {
+                    if (it.key == null) FacetRow(it, sel.isEmpty() && hidden.isEmpty())
+                    else FacetRow(it, it.key in sel, it.key in hidden)
+                }
+            )
         }
     }
 
@@ -609,6 +678,11 @@ class MainActivity : AppCompatActivity() {
         if (filter.countries.isNotEmpty()) parts.add(join(filter.countries.map { if (it.isEmpty()) "Unknown country" else Repo.countryName(it) }.sorted()))
         if (filter.languages.isNotEmpty()) parts.add(join(filter.languages.map { it.ifEmpty { "Unknown language" } }.sorted()))
         if (filter.tags.isNotEmpty()) parts.add(join(filter.tags.map { it.ifEmpty { "Untagged" } }.sorted()))
+        val hide = ArrayList<String>()
+        hide.addAll(filter.notCountries.map { if (it.isEmpty()) "Unknown country" else Repo.countryName(it) }.sorted())
+        hide.addAll(filter.notLanguages.map { it.ifEmpty { "Unknown language" } }.sorted())
+        hide.addAll(filter.notTags.map { it.ifEmpty { "Untagged" } }.sorted())
+        if (hide.isNotEmpty()) parts.add("not " + join(hide))
         if (filter.query.isNotBlank()) parts.add("“${filter.query.trim()}”")
         if (filter.favOnly) parts.add("Favourites")
         val count = r?.channels?.size ?: 0

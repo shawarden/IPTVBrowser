@@ -27,12 +27,17 @@ current channel highlighted.
 
 * **Filter panes (Country / Language / Tags)** are multi-select. Within a pane the ticked entries are
   OR-ed (Canada + France); the three panes are AND-ed. Counts in each pane reflect the other two.
-  * **OK** ticks or unticks the entry. The "All ..." row at the top clears that pane.
-  * **Hold OK** picks only that entry (clearing the others) and moves to the next pane.
-  * **→** moves on with what's ticked. If nothing is ticked, the entry under the cursor is used.
+  * **OK** ticks or unticks the entry. The "All ..." row at the top clears that pane (ticks and hidden entries).
+  * **Double OK** (two quick presses) picks only that entry and moves to the next pane.
+  * **Hold OK** hides the entry: channels that match it are filtered out, and the entry is shown greyed
+    and struck through (`✕`). Hold OK again to un-hide it. Hiding wins over ticking, and a channel with
+    several languages or tags is hidden if any of them is hidden (hide *French* and a channel offering
+    English + French goes too). OK on a hidden entry un-hides and ticks it.
+  * **→** moves on with what's ticked. If nothing is ticked or hidden, the entry under the cursor is used.
     From Tags, → moves to the channel list. **←** goes back a pane.
+  * The C / L / T column shows the number ticked, and `−n` underneath for the number hidden.
   * The tags come from the playlist's own categories (iptv-org's `group-title`); channels with none
-    are under "Untagged". Selections are remembered between runs.
+    are under "Untagged". Ticks and hidden entries are remembered between runs.
 * Top: **Search** box filters by channel name (several words = all must match).
 * **Channels**: single select only. **OK** plays, **hold OK** toggles favourite, **→** goes to the guide,
   **←** goes back to the filters.

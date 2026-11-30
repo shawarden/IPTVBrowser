@@ -181,4 +181,37 @@ class CoreTest {
         assertEquals(listOf(1000L, 1000L, 2000L), out.map { it.start })
         assertEquals(emptyList<Programme>(), TextUtil.dedupeProgrammes(emptyList()))
     }
+
+    @Test fun hiddenEntriesFilterChannelsOut() {
+        val idx = ChannelIndex(
+            listOf(
+                ch(1, "One", "US", "English", cat = "News"),
+                ch(2, "Two", "CA", "English", "French", cat = "Kids;Adult"),
+                ch(3, "Three", "CA", "French", cat = "News"),
+                ch(4, "Four", "FR", "French", cat = "Adult"),
+            )
+        ) { it }
+        // hiding a tag removes channels that carry it, including ones that also have other tags
+        val noAdult = idx.browse(Filter(notTags = setOf("Adult")), emptySet())
+        assertEquals(listOf("One", "Three"), noAdult.channels.map { it.name })
+        // the hidden entry stays listed (greyed by the UI) and its own count ignores its own filter
+        assertEquals(2, noAdult.tags.first { it.key == "Adult" }.count)
+        // hiding a language hides multi-language channels too
+        val noFrench = idx.browse(Filter(notLanguages = setOf("French")), emptySet())
+        assertEquals(listOf("One"), noFrench.channels.map { it.name })
+        // hidden beats ticked
+        val both = idx.browse(Filter(tags = setOf("News", "Adult"), notTags = setOf("Adult")), emptySet())
+        assertEquals(listOf("One", "Three"), both.channels.map { it.name })
+        // other panels' counts respect a hidden entry
+        val ca = idx.browse(Filter(notTags = setOf("Adult")), emptySet())
+        assertEquals(1, ca.countries.first { it.key == "CA" }.count)
+        // hidden countries, and a hidden entry with no matches stays visible
+        assertEquals(
+            listOf("One", "Three"),
+            idx.browse(Filter(notCountries = setOf("FR")), emptySet()).channels.map { it.name }.filter { it != "Two" }
+        )
+        assertTrue(idx.browse(Filter(notTags = setOf("Gone")), emptySet()).tags.any { it.key == "Gone" })
+        assertTrue(Filter(notTags = setOf("x")).hasSelection)
+        assertEquals(false, Filter(notTags = setOf("x")).clearedSelection().hasSelection)
+    }
 }

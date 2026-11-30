@@ -43,6 +43,16 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("guide_cache_hours", 12).coerceAtLeast(1)
         set(v) { sp.edit().putInt("guide_cache_hours", v.coerceAtLeast(1)).apply() }
 
+    /** Subtitle choice made in the player: "" = player default, "off", or a language code (e.g. "eng"). */
+    var subtitleLang: String
+        get() = sp.getString("sub_lang", "") ?: ""
+        set(v) { sp.edit().putString("sub_lang", v).apply() }
+
+    /** Preferred audio language chosen in the player; "" = player default. */
+    var audioLang: String
+        get() = sp.getString("audio_lang", "") ?: ""
+        set(v) { sp.edit().putString("audio_lang", v).apply() }
+
     var useMeta: Boolean
         get() = sp.getBoolean("use_meta", true)
         set(v) { sp.edit().putBoolean("use_meta", v).apply() }

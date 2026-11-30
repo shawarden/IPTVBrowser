@@ -46,6 +46,13 @@ current channel highlighted.
 * **Favourites** button shows only starred channels.
 * In the player: **Up/Down** (or channel +/-) change channel within the list you were browsing,
   **OK** shows the banner with now/next programmes, **Back** closes it / exits.
+  **←/→** (or the remote's Captions key) opens the **Subtitles** menu: Off plus every subtitle track the
+  stream offers (closed captions, WebVTT, DVB, ...); **Audio…** in that dialog switches to the audio-track
+  list (the Audio key on remotes that have one opens it directly). Your subtitle and audio-language choice
+  is remembered and applied to other channels that have a matching track. The banner shows whether the
+  current stream has subtitles and which one is on. Streams that carry no subtitle track (many don't), or
+  whose captions aren't declared in the stream, will show none. Subtitle size and style follow the Android
+  TV caption settings (Settings > Accessibility > Captions).
 
 ## Data sources
 

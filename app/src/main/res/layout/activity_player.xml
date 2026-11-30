@@ -58,10 +58,18 @@
             android:textSize="18sp" />
 
         <TextView
+            android:id="@+id/infoTracks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="#4FC3F7"
+            android:textSize="16sp" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Up/Down: change channel    OK: show/hide guide    Back: exit"
+            android:text="Up/Down: change channel    OK: show/hide guide    ←/→: subtitles and audio    Back: exit"
             android:textColor="#B0BAC6"
             android:textSize="14sp" />
     </LinearLayout>
